@@ -8,6 +8,7 @@ from PIL import Image as PILImage
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ImageContent, TextContent, ToolAnnotations
 import base64
+import traffic
 
 server = FastMCP('Observium', host='0.0.0.0', port=8000, stateless_http=True, json_response=True)
 BASE = os.environ['OBSERVIUM_URL'].rstrip('/')
@@ -121,6 +122,29 @@ def get_port_graph(port_id: int, period_seconds: int | None = None,
                 'analysis': 'Visual interpretation only. Exact historical statistics unavailable. Gaps are not zero.'}
     return [TextContent(type='text', text=json.dumps(metadata)),
             ImageContent(type='image', data=base64.b64encode(data).decode('ascii'), mimeType='image/png')]
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True))
+def get_port_traffic_history(port_id: int, start: int | None = None, end: int | None = None) -> dict:
+    """Get numeric IN/OUT graph samples in bits/s. Default last month = last 30 days.
+    Optional start/end are paired Unix UTC seconds. Returns actual resolution,
+    coverage, missing values and Observium statistics. Consolidated, not billing data.
+    """
+    return traffic.fetch_history(BASE, AUTH, query, port_id, start, end)
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True))
+def calculate_port_traffic_percentile(port_id: int, direction: str = 'in',
+                                      start: int | None = None, end: int | None = None,
+                                      percentile: float = 95, minimum_coverage: float = 0.95) -> dict:
+    """Compute nearest-rank percentile of numeric graph samples, default IN last 30 days.
+    Missing data excluded, default minimum coverage 95%. Includes Observium 95th
+    comparison from the SAME JSON response. Result is on consolidated samples,
+    not a contractual billing percentile. Never average daily percentiles.
+    """
+    # Reject invalid calculation parameters before making network requests.
+    import math
+    if direction not in ('in', 'out') or not math.isfinite(percentile) or not 0 < percentile <= 100 or not math.isfinite(minimum_coverage) or not 0 <= minimum_coverage <= 1:
+        raise ValueError('Invalid direction, percentile or minimum_coverage')
+    return traffic.calculate(get_port_traffic_history(port_id, start, end), direction, percentile, minimum_coverage)
 
 if __name__ == '__main__':
     server.run(transport='streamable-http')

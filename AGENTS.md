@@ -9,3 +9,4 @@ Server MCP Observium in Python, trasporto Streamable HTTP, esclusivamente in let
 - Non avviare il container senza una richiesta esplicita del proprietario.
 - Non è disponibile accesso OS al server Observium. Usare esclusivamente API HTTP e pagine web: non proporre installazioni sul server, accesso diretto a DB o file RRD, mount o agenti locali su Observium.
 - I grafici consentono valutazioni visive approssimate. Non presentare stime da immagini come statistiche numeriche esatte; distinguere dati mancanti da zero.
+- Per le metriche, "ultimo mese" significa ultimi 30 giorni. Esplicitare intervallo UTC, risoluzione effettiva, copertura e metodo. I percentili degli export consolidati non equivalgono al Traffic Accounting; non mediare percentili giornalieri. Credenziali sempre solo in `.env` non versionato.
