@@ -1,0 +1,5 @@
+services:
+  publish-false: {}
+  publish-true:
+    ports:
+      - "${MCP_BIND_ADDRESS:-127.0.0.1}:${MCP_PUBLIC_PORT:-8011}:${MCP_PORT:-8000}"

@@ -10,7 +10,19 @@ from mcp.types import ImageContent, TextContent, ToolAnnotations
 import base64
 import traffic
 
-server = FastMCP('Observium', host='0.0.0.0', port=8000, stateless_http=True, json_response=True)
+
+def create_server():
+    return FastMCP(
+        'Observium',
+        host=os.getenv('MCP_HOST', '127.0.0.1'),
+        port=int(os.getenv('MCP_PORT', '8000')),
+        streamable_http_path=os.getenv('MCP_PATH', '/mcp/'),
+        stateless_http=True,
+        json_response=True,
+    )
+
+
+server = create_server()
 BASE = os.environ['OBSERVIUM_URL'].rstrip('/')
 AUTH = (os.environ['OBSERVIUM_USER'], os.environ['OBSERVIUM_TOKEN'])
 

@@ -5,7 +5,25 @@ from io import BytesIO
 from unittest.mock import patch
 import httpx
 from PIL import Image
-import server
+import os
+
+with patch.dict(os.environ, OBSERVIUM_URL="https://example.invalid/api/v0", OBSERVIUM_USER="example-user", OBSERVIUM_TOKEN="test"):
+    import server
+
+
+class ListenerTests(unittest.TestCase):
+    def test_defaults(self):
+        with patch.dict(os.environ, {}, clear=True):
+            settings = server.create_server().settings
+        self.assertEqual((settings.host, settings.port, settings.streamable_http_path),
+                         ("127.0.0.1", 8000, "/mcp/"))
+
+    def test_custom_listener(self):
+        with patch.dict(os.environ, MCP_HOST="0.0.0.0", MCP_PORT="8112", MCP_PATH="/custom"):
+            app = server.create_server()
+        self.assertEqual((app.settings.host, app.settings.port), ("0.0.0.0", 8112))
+        self.assertIn("/custom", [route.path for route in app.streamable_http_app().routes])
+
 
 class GraphTests(unittest.TestCase):
     def fetch(self, response):

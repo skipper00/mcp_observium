@@ -1,0 +1,23 @@
+services:
+  mcp-observium:
+    build:
+      context: .
+    image: mcp-observium:dev
+    extends:
+      file: compose.ports.yml
+      service: "publish-${MCP_PUBLISH:-false}"
+    environment:
+      OBSERVIUM_URL: ${OBSERVIUM_URL:?Impostare OBSERVIUM_URL}
+      OBSERVIUM_USER: ${OBSERVIUM_USER:?Impostare OBSERVIUM_USER}
+      OBSERVIUM_TOKEN: ${OBSERVIUM_TOKEN:?Impostare OBSERVIUM_TOKEN}
+      MCP_HOST: "${MCP_HOST:-127.0.0.1}"
+      MCP_PORT: "${MCP_PORT:-8000}"
+      MCP_PATH: "${MCP_PATH:-/mcp/}"
+    networks:
+      - proxy
+    restart: unless-stopped
+
+networks:
+  proxy:
+    external: true
+    name: ${DOCKER_NETWORK:-proxy_net}

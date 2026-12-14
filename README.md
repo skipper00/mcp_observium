@@ -2,7 +2,40 @@
 
 Server MCP Streamable HTTP read-only basato sulle API Observium v0. Espone ricerca device, dettaglio device, porte per device e ricerca porte per alias. I campi che possono contenere credenziali vengono filtrati.
 
-Configurare `.env` partendo da `.env.example`, quindi avviare con `docker compose up -d --build`. Endpoint: `http://127.0.0.1:8011/mcp`. Il server non autentica i client: la porta è vincolata a localhost; per accesso remoto predisporre autenticazione e TLS a monte.
+## Deploy con Dockhand
+
+1. Creare uno stack Git con `docker-compose.yml` e abilitare **Build images on deploy**. Mantenere `compose.ports.yml` nello stesso checkout. Il nodo deve raggiungere il registry e Observium via HTTPS.
+2. Impostare `OBSERVIUM_URL` (base API completa di `/api/v0`) e `OBSERVIUM_USER` (obbligatorio). Configurare `OBSERVIUM_TOKEN` come secret dello stack. Docker rende le variabili del container visibili agli amministratori. Proteggere anche i backup e non condividere output Compose contenenti segreti.
+3. Verificare che la rete esterna esista con `docker network inspect proxy_net`. Collegare il reverse proxy alla stessa rete e impostare nello stack
+
+```dotenv
+DOCKER_NETWORK=proxy_net
+MCP_HOST=0.0.0.0
+MCP_PORT=8000
+MCP_PATH=/mcp/
+MCP_PUBLISH=false
+```
+
+Il proxy raggiunge `http://mcp-observium:8000/mcp/`. Adattare rete, porta e percorso alla configurazione effettiva. Senza override il listener usa `127.0.0.1` dentro il container, irraggiungibile dal proxy e dalle porte pubblicate. Il server MCP non autentica i client. Usare una rete fidata e proteggere il proxy con TLS e autenticazione.
+
+## Uso locale e migrazione
+
+Per un nuovo ambiente copiare `.env.example` in `.env` e impostare le credenziali locali. Per aggiornare un ambiente esistente conservare il file e aggiungere le variabili di deploy. Git e Docker escludono `.env`. La rete esterna indicata in `DOCKER_NETWORK` deve esistere anche in locale.
+
+La pubblicazione sull'host è disattivata per default. Per mantenere il precedente endpoint `http://127.0.0.1:8011/mcp` impostare
+
+```dotenv
+MCP_HOST=0.0.0.0
+MCP_PORT=8000
+MCP_PATH=/mcp
+MCP_PUBLISH=true
+MCP_BIND_ADDRESS=127.0.0.1
+MCP_PUBLIC_PORT=8011
+```
+
+La porta di destinazione segue `MCP_PORT`. Per disattivare la pubblicazione usare `MCP_PUBLISH=false`. L'accesso via proxy è indipendente. Applicare le modifiche con un nuovo deploy solo su richiesta esplicita. In locale usare `docker compose up -d --build`.
+
+Per verificare la configurazione senza avvio usare `docker compose --env-file .env.example config --quiet`. Per i test offline installare le dipendenze di `requirements.txt` ed eseguire `python -m unittest discover`.
 
 La verifica TLS verso Observium è attiva. Se serve una CA aziendale occorre aggiungerla al trust store del container. I dati sono quelli disponibili nell'API; il codice non legge i file RRD locali.
 
