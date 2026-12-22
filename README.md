@@ -1,10 +1,26 @@
 # MCP Observium
 
-Server MCP Streamable HTTP read-only basato sulle API Observium v0. Espone ricerca device, dettaglio device, porte per device e ricerca porte per alias. I campi che possono contenere credenziali vengono filtrati.
+Server MCP Streamable HTTP in sola lettura per inventario, grafici e metriche di traffico. Interroga Observium tramite API v0 e `graph.php`. I campi sensibili noti vengono filtrati dalle risposte di inventario.
+
+**[V0.5](CHANGELOG.md#v05)** consente di usare più istanze dietro LiteLLM. Ogni stack interroga un solo server Observium con credenziali dedicate. Per aggiornare un singolo stack da V0.4 si possono lasciare vuote le tre nuove variabili. Per aggiungere una seconda sorgente seguire la [procedura di migrazione](#due-istanze-con-dockhand-e-litellm).
+
+## Tool disponibili
+
+| Tool | Funzione |
+|---|---|
+| `search_devices` | Cerca per hostname. Senza filtro restituisce tutti i dispositivi accessibili. |
+| `get_device` | Recupera un dispositivo tramite hostname esatto o ID Observium. |
+| `get_device_ports` | Elenca le interfacce e il loro stato per ID dispositivo. |
+| `search_ports_by_alias` | Cerca interfacce per descrizione (`ifAlias`). |
+| `get_port_graph` | Restituisce il grafico PNG e i metadati della porta. Intervallo predefinito di 24 ore. |
+| `get_port_traffic_history` | Restituisce campioni IN e OUT, risoluzione e copertura degli ultimi 30 giorni o di un intervallo scelto. |
+| `calculate_port_traffic_percentile` | Calcola il percentile sui campioni validi. Il valore predefinito è il 95° in ingresso sugli ultimi 30 giorni. |
+
+Per esempio, cercare il dispositivo con `search_devices`, passare il suo `device_id` a `get_device_ports` e usare il `port_id` restituito per grafici e metriche. Mantenere la stessa istanza per tutta la sequenza.
 
 ## Deploy con Dockhand
 
-1. Creare uno stack Git con `docker-compose.yml` e abilitare **Build images on deploy**. Mantenere `compose.ports.yml` nello stesso checkout. Il nodo deve raggiungere il registry e Observium via HTTPS.
+1. Creare uno stack Git dal tag `V0.5` con `docker-compose.yml` e abilitare **Build images on deploy**. Mantenere `compose.ports.yml` nello stesso checkout. Il nodo deve raggiungere il registry e Observium via HTTPS.
 2. Impostare `OBSERVIUM_URL` (base API completa di `/api/v0`) e `OBSERVIUM_USER` (obbligatorio). Configurare `OBSERVIUM_TOKEN` come secret dello stack. Docker rende le variabili del container visibili agli amministratori. Proteggere anche i backup e non condividere output Compose contenenti segreti.
 3. Verificare che la rete esterna esista con `docker network inspect proxy_net`. Collegare il reverse proxy alla stessa rete e impostare nello stack
 
@@ -75,7 +91,7 @@ La verifica TLS verso Observium è attiva. Se serve una CA aziendale occorre agg
 
 `get_port_graph(port_id, period_seconds?, start?, end?)` restituisce un PNG come contenuto immagine MCP e metadati della porta. Default ultime 24 ore; in alternativa durata positiva oppure coppia di timestamp Unix UTC, fino a 366 giorni. Usa il port_id restituito dalle API, non ifIndex.
 
-Il tool interroga in sola lettura `/graph.php` con HTTP Basic e le credenziali `.env` esistenti, verifica TLS e PNG, limita la risposta a 5 MiB. Il modello può interpretare visivamente picchi, variazioni e gap. Non vengono forniti campioni storici: medie, percentili e durata sopra soglia non possono essere calcolati esattamente dall'immagine. Il client MCP deve supportare contenuti immagine.
+Il tool interroga in sola lettura `/graph.php` con HTTP Basic e le credenziali configurate nello stack o in `.env`, verifica TLS e PNG, limita la risposta a 5 MiB. Il modello può interpretare visivamente picchi, variazioni e gap. Non vengono forniti campioni storici: medie, percentili e durata sopra soglia non possono essere calcolati esattamente dall'immagine. Il client MCP deve supportare contenuti immagine.
 
 I PNG trasparenti vengono composti su sfondo bianco e restituiti in RGB per preservare la leggibilità di assi e legenda anche nei client scuri. I valori stampati da Observium nella legenda possono essere riportati come tali, distinguendoli dalle stime visive.
 
