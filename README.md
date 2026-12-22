@@ -18,6 +18,38 @@ MCP_PUBLISH=false
 
 Il proxy raggiunge `http://mcp-observium:8000/mcp/`. Adattare rete, porta e percorso alla configurazione effettiva. Senza override il listener usa `127.0.0.1` dentro il container, irraggiungibile dal proxy e dalle porte pubblicate. Il server MCP non autentica i client. Usare una rete fidata e proteggere il proxy con TLS e autenticazione.
 
+## Due istanze con Dockhand e LiteLLM
+
+Ogni processo usa una sola sorgente. Creare due stack dalla stessa revisione con credenziali distinte e di sola lettura. In entrambi usare `MCP_HOST=0.0.0.0`, `MCP_PUBLISH=false` e la rete raggiungibile dal gateway. Esempio con valori fittizi
+
+| Impostazione | Stack A | Stack B |
+|---|---|---|
+| `MCP_INSTANCE_NAME` | `alpha` | `beta` |
+| `MCP_INSTANCE_DESCRIPTION` | Inventario area A | Inventario area B |
+| `MCP_NETWORK_ALIAS` | `mcp-observium-alpha` | `mcp-observium-beta` |
+| Alias in LiteLLM | `obs_alpha` | `obs_beta` |
+| URL Streamable HTTP in LiteLLM | `http://mcp-observium-alpha:8000/mcp/` | `http://mcp-observium-beta:8000/mcp/` |
+
+**Ordine di migrazione**. Prima configurare un alias DNS univoco sullo stack esistente e aggiornare il suo URL in LiteLLM. Verificare l'accesso prima di aggiungere il secondo stack. Docker conserva anche il nome di servizio condiviso `mcp-observium`, che può risolvere verso entrambi i container. Evitare quel nome con due stack sulla stessa rete. Se si pubblicano porte sull'host, scegliere due porte libere diverse. Per isolare i domini limitare le reti e i permessi di ciascuna chiave LiteLLM. Il nome dell'istanza da solo non controlla gli accessi.
+
+Il nome accetta da 1 a 63 caratteri ASCII alfanumerici, punto, trattino e underscore, con primo carattere alfanumerico. La descrizione opzionale richiede il nome e accetta fino a 256 caratteri stampabili. Entrambi sono visibili ai client. Evitare segreti e dati interni nelle descrizioni. L'alias Docker deve essere un nome DNS valido e univoco sulla rete.
+
+Con un nome configurato, `initialize` identifica il server e le sette descrizioni iniziano con `Observium instance: alpha.` o l'equivalente della seconda istanza. Ogni risposta riuscita aggiunge `"mcp_instance": "alpha"` al livello principale del JSON. Per i PNG il campo si trova nel primo blocco di testo. I nomi e i parametri dei tool rimangono invariati. Conservare la coppia istanza e ID nelle chiamate successive. Se l'ambiente di un ID numerico è ambiguo, chiedere conferma prima di usarlo.
+
+### Controllo del gateway dopo il deploy
+
+LiteLLM aggiunge il prefisso di ogni server. Usare i nomi restituiti da `tools/list`. Per controllare il catalogo aggregato con una chiave autorizzata a entrambe le istanze, fornire `LITELLM_MCP_URL` (URL HTTPS completo di `/mcp`) e `LITELLM_API_KEY` tramite ambiente protetto al solo processo di verifica. Eseguire dal checkout con le dipendenze Python installate
+
+```sh
+python check_gateway.py obs_alpha=alpha obs_beta=beta
+```
+
+Il controllo verifica nomi e provenienza nelle descrizioni di 14 tool senza interrogare Observium. Per collaudare il routing, eseguire poi una lettura autorizzata di un dispositivo noto per ciascuna sorgente e verificare sia il dato sia `mcp_instance`.
+
+### Compatibilità e ripristino
+
+Con le tre nuove variabili assenti o vuote restano il nome `Observium`, i tool e le risposte V0.4. Per tornare a un singolo stack rimuovere prima dal gateway la seconda registrazione e scollegare il secondo stack dalla rete condivisa. Ripristinare quindi URL, variabili e revisione precedente del primo stack.
+
 ## Uso locale e migrazione
 
 Per un nuovo ambiente copiare `.env.example` in `.env` e impostare le credenziali locali. Per aggiornare un ambiente esistente conservare il file e aggiungere le variabili di deploy. Git e Docker escludono `.env`. La rete esterna indicata in `DOCKER_NETWORK` deve esistere anche in locale.

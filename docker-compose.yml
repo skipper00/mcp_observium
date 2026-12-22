@@ -13,8 +13,12 @@ services:
       MCP_HOST: "${MCP_HOST:-127.0.0.1}"
       MCP_PORT: "${MCP_PORT:-8000}"
       MCP_PATH: "${MCP_PATH:-/mcp/}"
+      MCP_INSTANCE_NAME: "${MCP_INSTANCE_NAME:-}"
+      MCP_INSTANCE_DESCRIPTION: "${MCP_INSTANCE_DESCRIPTION:-}"
     networks:
-      - proxy
+      proxy:
+        aliases:
+          - "${MCP_NETWORK_ALIAS:-mcp-observium}"
     restart: unless-stopped
 
 networks:
